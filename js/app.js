@@ -573,7 +573,7 @@
           '<div class="counter miss"><b>' + ev.summary.missed + '</b><span>拾い漏れ</span></div>' +
           '<div class="counter ok"><b>' + ev.summary.pass + '</b><span>想定どおり</span></div>' +
         '</div>' +
-        '<p class="hint">判定に使うロアブック：' + esc(lbName(lb) || 'なし') + '（キーワード指定のケースはロアブックに関係なく判定）</p>' +
+        '<p class="hint">判定に使うロアブック：' + esc(lbName(lb) || 'なし') + '（キーワード指定のケースは登録内容に関係なく判定し、大文字・小文字の扱いだけ登録先に合わせます）</p>' +
         '<details class="fold" id="case-fold"><summary>ケースを追加</summary><div class="fold-body">' +
           '<div class="field"><span class="field-label">何を調べるか</span><div class="seg" id="cf-type">' +
             '<button type="button" data-v="keyword" aria-pressed="true">キーワード1つ</button>' +
