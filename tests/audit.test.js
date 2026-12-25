@@ -67,3 +67,22 @@ test('静的点検：本文に含まれるキーワード（連鎖リスク）',
   const e09 = r.bodyChain.find((b) => b.entry.title === '不安と恐れ');
   assert.ok(e09.targets.some((t) => t.entry.title === '複数人物の会話' && t.keywords.includes('全員')));
 });
+
+test('登録先の判定ルール：監査ケースと設計点検が大文字小文字の扱いに従う', () => {
+  const entries = [{ title: '甲', keywords: ['Dom', 'dom'], body: 'subに触れる' }, { title: '乙', keywords: ['DOM', 'Sub'] }, { title: '丙', keywords: ['subspace'] }];
+  const zeta = lb(entries, { platform: 'zeta' });
+  const zetter = lb(entries, { platform: 'zetter' });
+  for (const c of [{ targetType: 'keyword', target: 'KISS', text: 'kiss' }, { targetType: 'entry', target: '乙', text: 'subの声' }]) {
+    assert.equal(a.evaluateCase(c, zeta).status, 'pass');
+    assert.equal(a.evaluateCase(c, zetter).status, 'missed');
+  }
+  const z = a.staticAudit(zeta, ['freedom']);
+  assert.deepEqual(z.dupWithin.map((x) => x.keyword), ['dom']);
+  assert.deepEqual(z.dupAcross.map((x) => x.entries.map((e) => e.title)), [['甲', '乙']]);
+  assert.deepEqual(z.containment.map((x) => [x.short, x.long]), [['Sub', 'subspace']]);
+  assert.equal(z.vocabHits.length, 2);
+  assert.deepEqual(z.bodyChain[0].targets.map((t) => t.entry.title), ['乙']);
+  const t = a.staticAudit(zetter, ['freedom']);
+  assert.equal(t.dupWithin.length + t.dupAcross.length + t.containment.length + t.bodyChain.length, 0);
+  assert.equal(t.vocabHits.length, 1);
+});

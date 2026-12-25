@@ -58,8 +58,8 @@
    * lostByKeywordChange : 旧版で一致した語が新版で消えたため一致しなくなった項目
    */
   function compareText(text, oldLb, newLb) {
-    var ra = matcher.analyze(text, (oldLb && oldLb.entries) || []);
-    var rb = matcher.analyze(text, (newLb && newLb.entries) || []);
+    var ra = matcher.analyze(text, (oldLb && oldLb.entries) || [], matcher.rulesFor(oldLb));
+    var rb = matcher.analyze(text, (newLb && newLb.entries) || [], matcher.rulesFor(newLb));
     var hitA = {}, hitB = {};
     ra.matched.forEach(function (m) { hitA[m.entry.id] = m; });
     rb.matched.forEach(function (m) { hitB[m.entry.id] = m; });

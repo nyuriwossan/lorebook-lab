@@ -107,3 +107,44 @@ test('v0.3：会話例で想定どおりの項目が一致する', () => {
   const titles = m.analyze(text, v.entries).matched.map((x) => x.entry.title);
   assert.deepEqual(titles.sort(), ['別れと再会', '言外の感情と駆け引き', '謝罪とすれ違い'].sort());
 });
+
+/* ---------- 登録先ごとの大文字小文字の扱い ---------- */
+
+const ZETA = m.rulesFor({ platform: 'zeta' });
+const ZETTER = m.rulesFor({ platform: 'zetter' });
+const hitBy = (rules, text, kw) => m.analyze(text, ents([{ keywords: [kw] }]), rules).matched.length > 0;
+
+test('Zetaは英字の大文字小文字を区別しない・Zetterは区別する', () => {
+  for (const [text, kw] of [['kissをした', 'KISS'], ['KISSをした', 'kiss'], ['彼はdomだ', 'Dom'], ['subspaceに入る', 'SubSpace']]) {
+    assert.equal(hitBy(ZETA, text, kw), true, text);
+    assert.equal(hitBy(ZETTER, text, kw), false, text);
+  }
+  assert.equal(hitBy(ZETA, 'freedomを求める', 'Dom'), true); // 部分一致も同じ
+  assert.deepEqual(m.rulesFor({}), ZETA); // 登録先が未設定の古いデータは Zeta 扱い
+  assert.deepEqual(m.rulesFor(null), ZETA);
+});
+
+test('Zetaでも、かな・全角半角は区別したまま', () => {
+  assert.equal(hitBy(ZETA, 'ホッとした', 'ほっと'), false);
+  assert.equal(hitBy(ZETA, 'ＫＩＳＳ', 'KISS'), false);
+  assert.equal(hitBy(ZETA, 'ｷｽ', 'キス'), false);
+});
+
+test('Zeta：一致位置は元の文章の位置のまま', () => {
+  const text = '😀İ Dom と dom と DOM';
+  const r = m.analyze(text, ents([{ keywords: ['dom'] }]), ZETA);
+  assert.deepEqual(r.occurrences.map((o) => text.slice(o.start, o.end)), ['Dom', 'dom', 'DOM']);
+});
+
+test('Zeta：大小だけ違うキーワードを二重に数えない', () => {
+  const e = ents([{ keywords: ['Dom', 'dom'] }]);
+  assert.equal(m.analyze('domの声', e, ZETA).totalHits, 1);
+  assert.deepEqual(m.activeKeywords(e[0]), ['Dom', 'dom']);
+});
+
+test('Zeta：大小だけの違いは表記ゆれに出さず、全角の違いは全角半角だけを理由にする', () => {
+  const e = ents([{ keywords: ['KISS'] }]);
+  assert.equal(m.nearMisses('kiss', e, ZETA).length, 0);
+  assert.deepEqual(m.nearMisses('ｋｉｓｓ', e, ZETA)[0].reasons, ['全角／半角']);
+  assert.deepEqual(m.nearMisses('kiss', e, ZETTER)[0].reasons, ['大文字／小文字']);
+});

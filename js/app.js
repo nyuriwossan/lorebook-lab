@@ -300,11 +300,18 @@
 
   /* ================= 照合 ================= */
 
+  /** 登録先ごとの、大文字小文字の扱いの説明 */
+  function caseRuleText(lb) {
+    return M.rulesFor(lb).ignoreCase
+      ? '英字の大文字・小文字は区別しません（Zetaの実機で確認）'
+      : '英字の大文字・小文字は区別します（Zetterの実機では未確認）';
+  }
+
   function viewSim() {
     view.innerHTML = welcomePanel() +
       '<section class="panel">' +
         '<div class="panel-head"><span class="eyebrow">String match</span><h2>文字列一致シミュレーター</h2>' +
-        '<p class="hint">登録キーワードとの部分一致だけで判定します。ひらがな・カタカナ、全角・半角、大文字・小文字は変換せず、活用形も補いません。表示されるのは実機の発火状態ではなく「発火候補」です。</p></div>' +
+        '<p class="hint">登録キーワードとの部分一致だけで判定します。' + esc(caseRuleText(activeLb())) + '。ひらがな・カタカナ、全角・半角は変換せず、活用形も補いません。表示されるのは実機の発火状態ではなく「発火候補」です。</p></div>' +
         '<div class="grid-2">' +
           '<label class="field"><span class="field-label"><span class="pill user">ユーザー発言</span></span><textarea id="sim-user" placeholder="ユーザーの発言を貼り付け"></textarea></label>' +
           '<label class="field"><span class="field-label"><span class="pill ai">AI生成文</span></span><textarea id="sim-ai" placeholder="AIの生成文を貼り付け"></textarea></label>' +
@@ -340,12 +347,13 @@
     var lb = activeLb();
     if (!lb) { out.innerHTML = noLorebookPanel(); return; }
     var entries = lb.entries;
+    var rules = M.rulesFor(lb);
     var srcs = [
       { key: 'user', text: state.sim.user || '' },
       { key: 'ai', text: state.sim.ai || '' }
     ];
     var results = srcs.map(function (s) {
-      return { src: s.key, text: s.text, r: M.analyze(s.text, entries), near: M.nearMisses(s.text, entries) };
+      return { src: s.key, text: s.text, r: M.analyze(s.text, entries, rules), near: M.nearMisses(s.text, entries, rules) };
     });
     var union = {};
     results.forEach(function (x) { x.r.matched.forEach(function (m) { union[m.entry.id] = m.entry; }); });
@@ -407,7 +415,7 @@
 
     if (x.near.length) {
       html += '<details class="fold" open><summary>表記ゆれで拾えていない箇所 <span class="pill miss">' + x.near.length + '</span></summary><div class="fold-body">' +
-        '<p class="hint">実機では表記を変換しないので、ここは一致しません。拾いたい場合は、この表記もキーワードに入れる必要があります。</p>';
+        '<p class="hint">このツールでは別の表記として扱うので、ここは一致しません。拾いたい場合は、この表記もキーワードに入れる必要があります。</p>';
       x.near.forEach(function (n) {
         var e = entries.find(function (z) { return z.id === n.entryId; });
         html += '<div class="miss-row"><span class="occ-pos">' + M.charNumber(x.text, n.start) + '文字目</span>' +
@@ -983,7 +991,7 @@
     if (!out) return;
     var lb = activeLb();
     if (!lb) { out.innerHTML = noLorebookPanel(); return; }
-    var r = CH.analyzeTurns(state.turns, lb.entries);
+    var r = CH.analyzeTurns(state.turns, lb.entries, M.rulesFor(lb));
 
     function infChip(inf, withExtra) {
       var src = inf.sources.map(function (s) { return 'T' + (s.index + 1) + (s.role === 'ai' ? 'AI' : 'U'); }).join('・');
@@ -1293,7 +1301,7 @@
         '<button class="btn small primary" type="button" id="ed-test">発火テスト</button></div>' +
         '<div class="grid-2"><label class="field"><span class="field-label">ロアブック名</span><input type="text" id="ed-name"></label>' +
         '<label class="field"><span class="field-label">バージョン</span><input type="text" id="ed-ver"></label></div>' +
-        '<div class="field"><span class="field-label">登録先のサービス（上限の表示に使います）</span><div class="seg" id="ed-platform">' +
+        '<div class="field"><span class="field-label">登録先のサービス（上限の表示と、大文字・小文字の判定に使います）</span><div class="seg" id="ed-platform">' +
           Object.keys(PLATFORMS).map(function (k) { return '<button type="button" data-v="' + k + '" aria-pressed="' + (limitsFor(lb) === PLATFORMS[k]) + '">' + PLATFORMS[k].label + '</button>'; }).join('') +
         '</div></div>' +
         '<div class="row"><p class="hint" id="ed-limit-hint">' + limitHint(lb) + '</p>' +
@@ -1324,7 +1332,7 @@
   function limitHint(lb) {
     var L = limitsFor(lb);
     return esc(L.label + '：項目は最大' + L.entries + '件・本文は1項目' + L.body.toLocaleString() + '字まで' +
-      (L.perReply ? '・返信1回につき最大' + L.perReply + '項目／本文合計' + L.bodyTotal.toLocaleString() + '字' : '') + '。変更は自動で保存されます。');
+      (L.perReply ? '・返信1回につき最大' + L.perReply + '項目／本文合計' + L.bodyTotal.toLocaleString() + '字' : '') + '。' + caseRuleText(lb) + '。変更は自動で保存されます。');
   }
 
   function touch(lb) { lb.updatedAt = new Date().toISOString(); save(); renderEditorWarnings(lb); }
@@ -1457,7 +1465,7 @@
     var s = sheet({
       title: '発火テスト',
       focus: false,
-      html: '<p class="hint">今の下書きで、例文に一致する項目を確認します。文字列の部分一致のみで判定します。</p>' +
+      html: '<p class="hint">今の下書きで、例文に一致する項目を確認します。文字列の部分一致のみで判定します。' + esc(caseRuleText(lb)) + '。</p>' +
         '<label class="field"><span class="field-label">例文</span><textarea id="ft-text" placeholder="例：彼は手を伸ばした"></textarea></label>' +
         '<div id="ft-out" class="list"></div>'
     });
@@ -1474,10 +1482,11 @@
 
   function fireTestHTML(text, lb) {
     if (!text.trim()) return '<p class="empty">例文を入れると、ここに結果が出ます。</p>';
-    var r = M.analyze(text, lb.entries);
+    var rules = M.rulesFor(lb);
+    var r = M.analyze(text, lb.entries, rules);
     var hitById = {};
     r.matched.forEach(function (m) { hitById[m.entry.id] = m; });
-    var html = '<div class="highlight">' + highlightHTML(text, r.occurrences, M.nearMisses(text, lb.entries), lb.entries) + '</div>';
+    var html = '<div class="highlight">' + highlightHTML(text, r.occurrences, M.nearMisses(text, lb.entries, rules), lb.entries) + '</div>';
     LIMITS = limitsFor(lb);
     html += replyLimitNotice(r.matched, lb);
     html += '<p><b>' + (r.matched.length ? r.matched.length + '項目が一致' : '一致する項目はありません') + '</b></p>';
@@ -1540,7 +1549,7 @@
         '<p><b>発火候補</b>：キーワードが文字列として一致した項目</p>' +
         '<p><b>誤発火</b>：一致したが、場面としては呼ばれてほしくない（例：斬→斬新）</p>' +
         '<p><b>拾い漏れ</b>：呼ばれてほしいのに一致しない（例：「目が合」では「目を合わせ」を拾えない）</p>' +
-        '<p><b>表記ゆれ</b>：ひらがな・カタカナ・全角半角の違い。実機では変換されないので、別の語として扱います</p>'],
+        '<p><b>表記ゆれ</b>：ひらがな・カタカナ・全角半角の違い。別の語として扱います（全角半角は実機では未確認）。英字の大文字・小文字は、登録先がZetaなら同じ語、Zetterなら別の語として扱います</p>'],
       ['データについて',
         '<p>入力した内容は、このブラウザの中だけに保存されます。外部へは送信しません。スマホとPCでは別々に保存されるので、移すときは管理タブの「すべて書き出す」を使ってください。</p>']
     ];

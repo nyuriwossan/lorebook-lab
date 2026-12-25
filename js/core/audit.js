@@ -45,14 +45,15 @@
     var hits = [];
     var actual = false;
     var entry = null;
+    var rules = matcher.rulesFor(lorebook);
     if (c.targetType === 'entry') {
       entry = findEntry(lorebook, c.target);
       if (!entry) return { status: 'missing-entry', label: STATUS['missing-entry'], actual: null, hits: [], entry: null };
-      var r = matcher.analyze(text, [entry]);
+      var r = matcher.analyze(text, [entry], rules);
       hits = r.occurrences;
       actual = r.matched.length > 0;
     } else {
-      hits = matcher.findAll(text, c.target).map(function (p) {
+      hits = matcher.findAll(text, c.target, rules).map(function (p) {
         return { keyword: c.target, start: p.start, end: p.end };
       });
       actual = hits.length > 0;
@@ -119,6 +120,8 @@
    */
   function staticAudit(lorebook, vocab) {
     var entries = (lorebook && lorebook.entries) || [];
+    var rules = matcher.rulesFor(lorebook);
+    function same(k) { return matcher.normalize(k, rules); }
     var out = {
       overLimit: [], empty: [], dupWithin: [], dupAcross: [],
       containment: [], singleChar: [], vocabHits: [], bodyChain: []
@@ -132,25 +135,27 @@
       if (kws.length > matcher.MAX_KEYWORDS) out.overLimit.push({ entry: e, overflow: matcher.overflowKeywords(e) });
       var seen = {};
       kws.forEach(function (k) {
-        if (k && seen[k]) out.dupWithin.push({ entry: e, keyword: k });
-        seen[k] = true;
+        var n = same(k);
+        if (k && seen[n]) out.dupWithin.push({ entry: e, keyword: k });
+        seen[n] = true;
       });
-      matcher.activeKeywords(e).forEach(function (k) {
-        (byKeyword[k] = byKeyword[k] || []).push(e);
+      matcher.activeKeywords(e, rules).forEach(function (k) {
+        var n = same(k);
+        (byKeyword[n] = byKeyword[n] || { keyword: k, entries: [] }).entries.push(e);
         flat.push({ keyword: k, entry: e });
         if (Array.from(k).length === 1) out.singleChar.push({ keyword: k, entry: e });
       });
     });
 
-    Object.keys(byKeyword).forEach(function (k) {
-      if (byKeyword[k].length > 1) out.dupAcross.push({ keyword: k, entries: byKeyword[k] });
+    Object.keys(byKeyword).forEach(function (n) {
+      if (byKeyword[n].entries.length > 1) out.dupAcross.push(byKeyword[n]);
     });
 
     // 包含：短い語 a が長い語 b に含まれる → b が出れば a の項目も必ず一致する
     flat.forEach(function (a) {
       flat.forEach(function (b) {
-        if (a === b || a.keyword === b.keyword) return;
-        if (b.keyword.indexOf(a.keyword) !== -1) {
+        if (a === b || same(a.keyword) === same(b.keyword)) return;
+        if (same(b.keyword).indexOf(same(a.keyword)) !== -1) {
           out.containment.push({
             short: a.keyword, shortEntry: a.entry,
             long: b.keyword, longEntry: b.entry,
@@ -165,7 +170,7 @@
     (vocab || []).forEach(function (word) {
       word = String(word || '').trim();
       if (!word) return;
-      matcher.analyze(word, entries).matched.forEach(function (m) {
+      matcher.analyze(word, entries, rules).matched.forEach(function (m) {
         m.hits.forEach(function (h) {
           var key = m.entry.id + '\u0000' + h.keyword;
           if (!vocabMap[key]) {
@@ -179,7 +184,7 @@
 
     // 本文の連鎖リスク：登録本文にキーワードが含まれる（AIが本文の語を書くと再一致しやすい）
     entries.forEach(function (e) {
-      var r = matcher.analyze(e.body || '', entries);
+      var r = matcher.analyze(e.body || '', entries, rules);
       if (!r.matched.length) return;
       out.bodyChain.push({
         entry: e,

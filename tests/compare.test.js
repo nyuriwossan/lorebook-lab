@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const c = require('../js/core/compare.js');
-const { loadV03 } = require('./helpers.js');
+const { loadV03, lb } = require('./helpers.js');
 
 function cloneWith(lb, edit) {
   const copy = JSON.parse(JSON.stringify(lb));
@@ -61,4 +61,11 @@ test('項目名が変わっても番号で対応づける', () => {
   const p = pairs.find((x) => x.old && x.old.no === '01');
   assert.equal(p.new.title, '表情の細部（改）');
   assert.equal(p.renamed, true);
+});
+
+test('版ごとの登録先の判定ルールで照合する', () => {
+  const e = [{ title: '甲', keywords: ['Dom'] }];
+  const r = c.compareText('domの声', lb(e, { platform: 'zetter' }), lb(e, { platform: 'zeta' }));
+  assert.equal(r.newOnly.length, 1);
+  assert.equal(r.both.length, 0);
 });

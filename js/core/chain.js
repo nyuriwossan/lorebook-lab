@@ -18,11 +18,12 @@
   /**
    * @param turns [{ role: 'user' | 'ai', text }]
    * @param entries ロアブック項目
+   * @param rules 登録先ごとの判定ルール（matcher.rulesFor）
    * @returns {{ rows, pending, summary }}
    */
-  function analyzeTurns(turns, entries) {
+  function analyzeTurns(turns, entries, rules) {
     var rows = (turns || []).map(function (t, i) {
-      return { index: i, role: t.role === 'ai' ? 'ai' : 'user', text: t.text || '', result: matcher.analyze(t.text || '', entries), influences: [] };
+      return { index: i, role: t.role === 'ai' ? 'ai' : 'user', text: t.text || '', result: matcher.analyze(t.text || '', entries, rules), influences: [] };
     });
 
     var buffer = {};          // entryId -> influence（次のAI生成へ持ち越す）

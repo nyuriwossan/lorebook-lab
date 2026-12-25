@@ -57,3 +57,10 @@ test('サンプル会話をv0.3で分析できる', () => {
   assert.deepEqual(first, ['別れと再会']);
   assert.ok(r.rows[3].influences.some((x) => x.entry.title === '表情の細部' && x.fromAiOnly));
 });
+
+test('登録先の判定ルールを渡すと、大文字小文字の扱いに従う', () => {
+  const turns = [{ role: 'user', text: 'domの声' }, { role: 'ai', text: '……' }];
+  const e = lb([{ keywords: ['Dom'] }]).entries;
+  assert.equal(ch.analyzeTurns(turns, e, { ignoreCase: true }).rows[1].influences.length, 1);
+  assert.equal(ch.analyzeTurns(turns, e, { ignoreCase: false }).rows[1].influences.length, 0);
+});
